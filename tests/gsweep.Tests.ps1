@@ -46,6 +46,7 @@ BeforeAll {
 
 Describe 'gsweep' {
   BeforeEach {
+    $ErrorActionPreference = 'Continue'
     $script:StartLocation = Get-Location
     $script:Root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $script:Root | Out-Null
