@@ -192,7 +192,7 @@ _gsweep_restore() {
 
 _gsweep_new() {
   local log_path="${GSWEEP_LOG:-$HOME/.gsweep.log}"
-  local repo main_root cfg branch="" from="" run_claude=1 run_install=1
+  local repo main_root cfg branch="" from="" run_claude=1 danger=0 run_install=1
   local base ref wt_root wt dir_name claude_cmd
 
   repo=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "Not inside a git repository." >&2; return 1; }
@@ -201,6 +201,7 @@ _gsweep_new() {
     case $1 in
       --from) [ $# -ge 2 ] || { echo "--from needs a branch." >&2; return 1; }; from=$2; shift 2 ;;
       --no-claude) run_claude=0; shift ;;
+      --danger|-danger) danger=1; shift ;;
       --no-install) run_install=0; shift ;;
       -*) echo "Unknown option: $1" >&2; return 1 ;;
       *)
@@ -208,7 +209,7 @@ _gsweep_new() {
         branch=$1; shift ;;
     esac
   done
-  [ -n "$branch" ] || { echo "Usage: gsweep new <branch> [--from <base>] [--no-claude] [--no-install]" >&2; return 1; }
+  [ -n "$branch" ] || { echo "Usage: gsweep new <branch> [--from <base>] [--no-claude] [--danger] [--no-install]" >&2; return 1; }
   git check-ref-format --branch "$branch" >/dev/null 2>&1 || { echo "Invalid branch name: $branch" >&2; return 1; }
 
   cfg="$repo/.gsweep"
@@ -277,8 +278,13 @@ _gsweep_new() {
     _gsweep_step "⚠️ " "$claude_cmd not found. Staying in the worktree." 31
     return 0
   fi
-  _gsweep_step "🚀" "Starting $claude_cmd" 36
-  "$claude_cmd"
+  if [ "$danger" -eq 1 ]; then
+    _gsweep_step "🚀" "Starting $claude_cmd --dangerously-skip-permissions" 36
+    "$claude_cmd" --dangerously-skip-permissions
+  else
+    _gsweep_step "🚀" "Starting $claude_cmd" 36
+    "$claude_cmd"
+  fi
 }
 
 _gsweep_update() {
@@ -391,7 +397,7 @@ gsweep() {
   case "${1:-}" in
     "") _gsweep_update ;;
     new) shift; _gsweep_new "$@" ;;
-    *) echo "Usage: gsweep | gsweep new <branch> [--from <base>] [--no-claude] [--no-install]" >&2; return 1 ;;
+    *) echo "Usage: gsweep | gsweep new <branch> [--from <base>] [--no-claude] [--danger] [--no-install]" >&2; return 1 ;;
   esac
 }
 

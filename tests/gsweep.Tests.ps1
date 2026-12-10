@@ -368,6 +368,15 @@ Describe 'gsweep' {
       Get-Content $out | Should -Match 'work\.worktrees.feat$'
     }
 
+    It 'launches claude skipping permissions with <Flag>' -ForEach @(@{ Flag = '--danger' }, @{ Flag = '-danger' }) {
+      $out = Join-Path $script:Root 'claude.args'
+      $stub = Join-Path $script:Root 'claude-stub.cmd'
+      Set-Content $stub "@echo %*> `"$out`""
+      $env:GSWEEP_CLAUDE = $stub
+      try { gsweep new feat $Flag *>&1 | Out-Null } finally { Remove-Item Env:GSWEEP_CLAUDE }
+      (Get-Content $out -Raw) -replace '[\x00\s]' | Should -Be '--dangerously-skip-permissions'
+    }
+
     It 'reuses an existing worktree without reinstalling' {
       Save-Config 'post: Add-Content count.txt x'
       gsweep new feat --no-claude *>&1 | Out-Null

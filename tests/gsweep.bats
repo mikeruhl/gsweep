@@ -172,7 +172,7 @@ branch_exists() {
 
 setup_claude_stub() {
   export GSWEEP_CLAUDE="$BATS_TEST_TMPDIR/claude-stub"
-  printf '#!/bin/sh\npwd > "%s/claude.pwd"\n' "$BATS_TEST_TMPDIR" > "$GSWEEP_CLAUDE"
+  printf '#!/bin/sh\npwd > "%s/claude.pwd"\necho "$*" > "%s/claude.args"\n' "$BATS_TEST_TMPDIR" "$BATS_TEST_TMPDIR" > "$GSWEEP_CLAUDE"
   chmod +x "$GSWEEP_CLAUDE"
 }
 
@@ -343,6 +343,21 @@ WT_ROOT() { echo "$BATS_TEST_TMPDIR/work.worktrees"; }
   run bash "$GSWEEP_SH" new feat
   [ "$status" -eq 0 ]
   grep -q "work.worktrees/feat" "$BATS_TEST_TMPDIR/claude.pwd"
+  [ "$(cat "$BATS_TEST_TMPDIR/claude.args")" = "" ]
+}
+
+@test "new --danger launches claude skipping permissions" {
+  setup_claude_stub
+  run bash "$GSWEEP_SH" new feat --danger
+  [ "$status" -eq 0 ]
+  [ "$(cat "$BATS_TEST_TMPDIR/claude.args")" = "--dangerously-skip-permissions" ]
+}
+
+@test "new accepts -danger" {
+  setup_claude_stub
+  run bash "$GSWEEP_SH" new feat -danger
+  [ "$status" -eq 0 ]
+  [ "$(cat "$BATS_TEST_TMPDIR/claude.args")" = "--dangerously-skip-permissions" ]
 }
 
 @test "new reuses an existing worktree without reinstalling" {

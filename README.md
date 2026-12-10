@@ -24,7 +24,7 @@ Update the default branch and clean up what the remote already deleted.
 Start a feature branch in its own worktree and launch Claude there:
 
 ```
-gsweep new <branch> [--from <base>] [--no-claude] [--no-install]
+gsweep new <branch> [--from <base>] [--no-claude] [--danger] [--no-install]
 ```
 
 1. `git fetch --prune`
@@ -32,7 +32,7 @@ gsweep new <branch> [--from <base>] [--no-claude] [--no-install]
 3. Branches off `origin/main` (or `origin/master`), or `--from <base>`. The new branch has no upstream. `git push -u` sets it.
 4. Copies untracked and git-ignored local files, such as `.env`, from the current checkout
 5. Installs dependencies
-6. `cd`s into the worktree and starts `claude` (set `GSWEEP_CLAUDE` to use another command)
+6. `cd`s into the worktree and starts `claude` (set `GSWEEP_CLAUDE` to use another command). `--danger` starts it with `--dangerously-skip-permissions`.
 
 An existing local or remote branch is checked out instead of created. Running `gsweep new` for an existing worktree skips steps 4 and 5 and reopens it. Your current checkout is never touched.
 
