@@ -134,7 +134,7 @@ function Invoke-GsweepNew($arguments) {
   $repo = git rev-parse --show-toplevel 2>$null
   if (-not $repo) { Write-Error 'Not inside a git repository.'; return }
 
-  $branch = $null; $from = $null; $runClaude = $true; $runInstall = $true
+  $branch = $null; $from = $null; $runClaude = $true; $danger = $false; $runInstall = $true
   for ($i = 0; $i -lt $arguments.Count; $i++) {
     $arg = $arguments[$i]
     switch -CaseSensitive ($arg) {
@@ -143,6 +143,7 @@ function Invoke-GsweepNew($arguments) {
         $from = $arguments[++$i]
       }
       '--no-claude' { $runClaude = $false }
+      '--danger' { $danger = $true }
       '--no-install' { $runInstall = $false }
       default {
         if ($arg.StartsWith('-')) { Write-Error "Unknown option: $arg"; return }
@@ -151,7 +152,8 @@ function Invoke-GsweepNew($arguments) {
       }
     }
   }
-  if (-not $branch) { Write-Error 'Usage: gsweep new <branch> [--from <base>] [--no-claude] [--no-install]'; return }
+  if (-not $branch) { Write-Error 'Usage: gsweep new <branch> [--from <base>] [--no-claude] [--danger] [--no-install]'; return }
+  if ($danger -and -not $runClaude) { Write-Error '--danger cannot be used with --no-claude.'; return }
   git check-ref-format --branch $branch *>$null
   if ($LASTEXITCODE -ne 0) { Write-Error "Invalid branch name: $branch"; return }
 
@@ -232,8 +234,15 @@ function Invoke-GsweepNew($arguments) {
     Write-GsweepStep '⚠️ ' "$claudeCmd not found. Staying in the worktree." 'Red'
     return
   }
-  Write-GsweepStep '🚀' "Starting $claudeCmd"
-  & $claudeCmd
+  if ($danger) {
+    $claudeArgs = @('--dangerously-skip-permissions')
+    Write-GsweepLog 'DANGR' "launched '$claudeCmd' with --dangerously-skip-permissions in '$wt'"
+    Write-GsweepStep '🚀' "Starting $claudeCmd $claudeArgs" 'Red'
+  } else {
+    $claudeArgs = @()
+    Write-GsweepStep '🚀' "Starting $claudeCmd"
+  }
+  & $claudeCmd @claudeArgs
 }
 
 function Invoke-GsweepUpdate {
@@ -360,5 +369,5 @@ function Invoke-GsweepUpdate {
 function gsweep {
   if ($args.Count -eq 0) { Invoke-GsweepUpdate; return }
   if ($args[0] -ceq 'new') { Invoke-GsweepNew @($args | Select-Object -Skip 1); return }
-  Write-Error 'Usage: gsweep | gsweep new <branch> [--from <base>] [--no-claude] [--no-install]'
+  Write-Error 'Usage: gsweep | gsweep new <branch> [--from <base>] [--no-claude] [--danger] [--no-install]'
 }

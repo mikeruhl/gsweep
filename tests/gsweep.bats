@@ -46,7 +46,8 @@ branch_exists() {
   remote_delete feat
   run bash "$GSWEEP_SH"
   [ "$status" -eq 0 ]
-  ! branch_exists feat
+  run branch_exists feat
+  [ "$status" -ne 0 ]
 }
 
 @test "keeps a branch that still has a live upstream" {
@@ -71,7 +72,8 @@ branch_exists() {
   [ "$status" -eq 0 ]
   [[ "$output" != *"not found"* ]]
   [ ! -d "$BATS_TEST_TMPDIR/wt" ]
-  ! branch_exists feat
+  run branch_exists feat
+  [ "$status" -ne 0 ]
 }
 
 @test "falls back to master when main does not exist" {
@@ -82,7 +84,8 @@ branch_exists() {
   run bash "$GSWEEP_SH"
   [ "$status" -eq 0 ]
   [ "$(git branch --show-current)" = master ]
-  ! branch_exists feat
+  run branch_exists feat
+  [ "$status" -ne 0 ]
 }
 
 @test "stays on the default branch from a detached HEAD" {
@@ -93,7 +96,8 @@ branch_exists() {
   [ "$status" -eq 0 ]
   [[ "$output" == *"Was on a detached HEAD"* ]]
   [ "$(git branch --show-current)" = main ]
-  ! branch_exists feat
+  run branch_exists feat
+  [ "$status" -ne 0 ]
 }
 
 @test "aborts before deleting anything when the pull is not a fast-forward" {
@@ -172,7 +176,7 @@ branch_exists() {
 
 setup_claude_stub() {
   export GSWEEP_CLAUDE="$BATS_TEST_TMPDIR/claude-stub"
-  printf '#!/bin/sh\npwd > "%s/claude.pwd"\n' "$BATS_TEST_TMPDIR" > "$GSWEEP_CLAUDE"
+  printf '#!/bin/sh\npwd > "%s/claude.pwd"\necho "$*" > "%s/claude.args"\n' "$BATS_TEST_TMPDIR" "$BATS_TEST_TMPDIR" > "$GSWEEP_CLAUDE"
   chmod +x "$GSWEEP_CLAUDE"
 }
 
@@ -183,7 +187,8 @@ WT_ROOT() { echo "$BATS_TEST_TMPDIR/work.worktrees"; }
   remote_delete feat
   run bash "$GSWEEP_SH"
   [ "$status" -eq 0 ]
-  ! branch_exists feat
+  run branch_exists feat
+  [ "$status" -ne 0 ]
 }
 
 @test "new creates a worktree branched off main without tracking" {
@@ -226,7 +231,8 @@ WT_ROOT() { echo "$BATS_TEST_TMPDIR/work.worktrees"; }
 @test "new fails when the base does not exist" {
   run bash "$GSWEEP_SH" new feat --from nope --no-claude
   [ "$status" -ne 0 ]
-  ! branch_exists feat
+  run branch_exists feat
+  [ "$status" -ne 0 ]
 }
 
 @test "new fetches so the base is current" {
@@ -343,6 +349,45 @@ WT_ROOT() { echo "$BATS_TEST_TMPDIR/work.worktrees"; }
   run bash "$GSWEEP_SH" new feat
   [ "$status" -eq 0 ]
   grep -q "work.worktrees/feat" "$BATS_TEST_TMPDIR/claude.pwd"
+  [ "$(cat "$BATS_TEST_TMPDIR/claude.args")" = "" ]
+}
+
+@test "new --danger launches claude skipping permissions" {
+  setup_claude_stub
+  run bash "$GSWEEP_SH" new feat --danger
+  [ "$status" -eq 0 ]
+  [ "$(cat "$BATS_TEST_TMPDIR/claude.args")" = "--dangerously-skip-permissions" ]
+}
+
+@test "new --danger logs the launch" {
+  setup_claude_stub
+  run bash "$GSWEEP_SH" new feat --danger
+  [ "$status" -eq 0 ]
+  grep -q "DANGR | launched .* with --dangerously-skip-permissions" "$GSWEEP_LOG"
+}
+
+@test "new --danger applies when reopening an existing worktree" {
+  setup_claude_stub
+  bash "$GSWEEP_SH" new feat --no-claude
+  run bash "$GSWEEP_SH" new feat --danger
+  [ "$status" -eq 0 ]
+  [ "$(cat "$BATS_TEST_TMPDIR/claude.args")" = "--dangerously-skip-permissions" ]
+}
+
+@test "new rejects --danger with --no-claude" {
+  setup_claude_stub
+  run bash "$GSWEEP_SH" new feat --no-claude --danger
+  [ "$status" -ne 0 ]
+  [ ! -e "$BATS_TEST_TMPDIR/claude.args" ]
+  run branch_exists feat
+  [ "$status" -ne 0 ]
+}
+
+@test "new rejects -danger and --DANGER" {
+  run bash "$GSWEEP_SH" new feat -danger
+  [ "$status" -ne 0 ]
+  run bash "$GSWEEP_SH" new feat --DANGER
+  [ "$status" -ne 0 ]
 }
 
 @test "new reuses an existing worktree without reinstalling" {
