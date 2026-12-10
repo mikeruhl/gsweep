@@ -201,7 +201,7 @@ _gsweep_new() {
     case $1 in
       --from) [ $# -ge 2 ] || { echo "--from needs a branch." >&2; return 1; }; from=$2; shift 2 ;;
       --no-claude) run_claude=0; shift ;;
-      --danger|-danger) danger=1; shift ;;
+      --danger) danger=1; shift ;;
       --no-install) run_install=0; shift ;;
       -*) echo "Unknown option: $1" >&2; return 1 ;;
       *)
@@ -210,6 +210,7 @@ _gsweep_new() {
     esac
   done
   [ -n "$branch" ] || { echo "Usage: gsweep new <branch> [--from <base>] [--no-claude] [--danger] [--no-install]" >&2; return 1; }
+  [ "$run_claude" -eq 1 ] || [ "$danger" -eq 0 ] || { echo "--danger cannot be used with --no-claude." >&2; return 1; }
   git check-ref-format --branch "$branch" >/dev/null 2>&1 || { echo "Invalid branch name: $branch" >&2; return 1; }
 
   cfg="$repo/.gsweep"
@@ -278,13 +279,15 @@ _gsweep_new() {
     _gsweep_step "⚠️ " "$claude_cmd not found. Staying in the worktree." 31
     return 0
   fi
+  set --
   if [ "$danger" -eq 1 ]; then
-    _gsweep_step "🚀" "Starting $claude_cmd --dangerously-skip-permissions" 36
-    "$claude_cmd" --dangerously-skip-permissions
+    set -- --dangerously-skip-permissions
+    _gsweep_log DANGR "launched '$claude_cmd' with --dangerously-skip-permissions in '$wt'"
+    _gsweep_step "🚀" "Starting $claude_cmd $1" 31
   else
     _gsweep_step "🚀" "Starting $claude_cmd" 36
-    "$claude_cmd"
   fi
+  "$claude_cmd" "$@"
 }
 
 _gsweep_update() {

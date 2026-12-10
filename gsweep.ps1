@@ -143,7 +143,7 @@ function Invoke-GsweepNew($arguments) {
         $from = $arguments[++$i]
       }
       '--no-claude' { $runClaude = $false }
-      { $_ -in '--danger', '-danger' } { $danger = $true }
+      '--danger' { $danger = $true }
       '--no-install' { $runInstall = $false }
       default {
         if ($arg.StartsWith('-')) { Write-Error "Unknown option: $arg"; return }
@@ -153,6 +153,7 @@ function Invoke-GsweepNew($arguments) {
     }
   }
   if (-not $branch) { Write-Error 'Usage: gsweep new <branch> [--from <base>] [--no-claude] [--danger] [--no-install]'; return }
+  if ($danger -and -not $runClaude) { Write-Error '--danger cannot be used with --no-claude.'; return }
   git check-ref-format --branch $branch *>$null
   if ($LASTEXITCODE -ne 0) { Write-Error "Invalid branch name: $branch"; return }
 
@@ -233,8 +234,14 @@ function Invoke-GsweepNew($arguments) {
     Write-GsweepStep '⚠️ ' "$claudeCmd not found. Staying in the worktree." 'Red'
     return
   }
-  $claudeArgs = if ($danger) { @('--dangerously-skip-permissions') } else { @() }
-  Write-GsweepStep '🚀' ("Starting $claudeCmd $claudeArgs".TrimEnd())
+  if ($danger) {
+    $claudeArgs = @('--dangerously-skip-permissions')
+    Write-GsweepLog 'DANGR' "launched '$claudeCmd' with --dangerously-skip-permissions in '$wt'"
+    Write-GsweepStep '🚀' "Starting $claudeCmd $claudeArgs" 'Red'
+  } else {
+    $claudeArgs = @()
+    Write-GsweepStep '🚀' "Starting $claudeCmd"
+  }
   & $claudeCmd @claudeArgs
 }
 

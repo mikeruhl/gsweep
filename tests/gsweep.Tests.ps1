@@ -368,13 +368,29 @@ Describe 'gsweep' {
       Get-Content $out | Should -Match 'work\.worktrees.feat$'
     }
 
-    It 'launches claude skipping permissions with <Flag>' -ForEach @(@{ Flag = '--danger' }, @{ Flag = '-danger' }) {
+    It 'launches claude with <Expected> for <Flags>' -ForEach @(
+      @{ Flags = @(); Expected = '[]' }
+      @{ Flags = @('--danger'); Expected = '[--dangerously-skip-permissions]' }
+    ) {
       $out = Join-Path $script:Root 'claude.args'
       $stub = Join-Path $script:Root 'claude-stub.cmd'
-      Set-Content $stub "@echo %*> `"$out`""
+      Set-Content $stub "@echo [%*]> `"$out`""
       $env:GSWEEP_CLAUDE = $stub
-      try { gsweep new feat $Flag *>&1 | Out-Null } finally { Remove-Item Env:GSWEEP_CLAUDE }
-      (Get-Content $out -Raw) -replace '[\x00\s]' | Should -Be '--dangerously-skip-permissions'
+      try { gsweep new feat @Flags *>&1 | Out-Null } finally { Remove-Item Env:GSWEEP_CLAUDE }
+      (Get-Content $out -Raw) -replace '[\x00\s]' | Should -Be $Expected
+    }
+
+    It 'logs a --danger launch' {
+      $stub = Join-Path $script:Root 'claude-stub.cmd'
+      Set-Content $stub '@exit /b 0'
+      $env:GSWEEP_CLAUDE = $stub
+      try { gsweep new feat --danger *>&1 | Out-Null } finally { Remove-Item Env:GSWEEP_CLAUDE }
+      Get-Content $env:GSWEEP_LOG -Raw | Should -Match 'DANGR \| launched .* with --dangerously-skip-permissions'
+    }
+
+    It 'rejects --danger with --no-claude' {
+      (gsweep new feat --no-claude --danger 2>&1 | Out-String) | Should -Match 'cannot be used with --no-claude'
+      Test-Branch 'feat' | Should -BeFalse
     }
 
     It 'reuses an existing worktree without reinstalling' {
@@ -394,6 +410,8 @@ Describe 'gsweep' {
     It 'rejects a missing branch name and unknown options' {
       (gsweep new 2>&1 | Out-String) | Should -Match 'Usage'
       (gsweep new feat --bogus 2>&1 | Out-String) | Should -Match 'Unknown option'
+      (gsweep new feat -danger 2>&1 | Out-String) | Should -Match 'Unknown option'
+      (gsweep new feat --DANGER 2>&1 | Out-String) | Should -Match 'Unknown option'
       Test-Branch 'feat' | Should -BeFalse
     }
 
