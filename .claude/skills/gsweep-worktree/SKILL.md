@@ -15,11 +15,11 @@ Try `gsweep` first. If it is not a known command, the Bash tool did not source t
 bash ~/.gsweep/gsweep.sh <args>
 ```
 
-If gsweep lives elsewhere, locate `gsweep.sh` (`command -v gsweep`, or `~/source/repos/gsweep/gsweep.sh`). A standalone run cannot change the shell directory.
+If gsweep was installed elsewhere, ask the user for the `gsweep.sh` path. A standalone run cannot change the shell directory.
 
 ## Create or open
 
-Run from any checkout or worktree of the target repo:
+Run from a checkout or worktree of the target repo. `.gsweep` and the local files to copy are read from the directory you run it in, so prefer the main checkout:
 
 ```sh
 gsweep new <branch> --no-claude [--from <base>] [--no-install]
@@ -29,6 +29,8 @@ gsweep new <branch> --no-claude [--from <base>] [--no-install]
 - Never pass `--danger`.
 - Existing local or remote branch: checked out, `--from` ignored.
 - Existing worktree: reused, copy and install skipped.
+- Branch already checked out in another worktree (including the main checkout): `git worktree add` fails and gsweep returns 1. Do not retry or force. Use that worktree or pick another branch.
+- `install` and `post` lines in `.gsweep` run through the shell with no prompt. Read `.gsweep` in any repo Claude did not write before running, or pass `--no-install`.
 - New branch: created from `origin/<default>`, or `--from`, or `base` in `.gsweep`. No upstream until `git push -u`.
 
 ## Locate
@@ -62,12 +64,12 @@ Use when a specific agent's work is done. Verify first, then remove:
 
 ```sh
 git -C <worktree> status --porcelain          # must be empty
-git -C <worktree> log @{u}.. --oneline        # must be empty if pushed, else the commits are unpushed
+git -C <worktree> log origin/<branch>..<branch> --oneline   # must be empty; an error means the branch was never pushed
 git worktree remove <worktree>                # no --force
 git branch -d <branch>                        # use -D only after confirming the work is merged or pushed
 ```
 
-- Non-empty status or unpushed commits: stop. Commit or push first, or ask the user before discarding.
+- Non-empty status, unpushed commits, or a `log` error (branch never pushed): stop. Commit or push first, or ask the user before discarding.
 - Remove from the main checkout or another worktree, never from inside the one being removed.
 - If the user wants the branch kept, skip `git branch -d`.
 
@@ -76,14 +78,14 @@ git branch -d <branch>                        # use -D only after confirming the
 `gsweep` with no arguments, run in the main checkout:
 
 1. Fetches and prunes, stashes local changes, pulls the default branch with `--ff-only`.
-2. Force-deletes local branches whose upstream is `[gone]` and force-removes their worktrees.
+2. Removes the worktrees of local branches whose upstream is `[gone]` (no `--force`, dirty or locked worktrees are skipped), then deletes those branches with `git branch -D`.
 3. Restores the original branch and stash.
 
 Before running it:
 
-- Confirm no agent is active in a worktree whose branch was merged and deleted on the remote. gsweep force-removes it and discards uncommitted changes.
+- Confirm no agent is active in a worktree whose branch was merged and deleted on the remote. gsweep deletes the branch even if it has unpushed commits, and removes the worktree if it is clean.
 - Run it in the main checkout, not inside a worktree that may be removed.
 - Branches without an upstream are never touched. Remove those with the per-worktree steps above.
-- A failed fast-forward leaves changes in the stash. Run `git stash pop` and report it.
+- A failed fast-forward leaves gsweep on the default branch with changes in the stash. Switch back to the original branch, then run `git stash pop` (the stash is shared by all worktrees), and report it.
 
 Report the summary line and any skipped branches. Every action is appended to `~/.gsweep.log` (or `GSWEEP_LOG`).
